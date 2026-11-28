@@ -129,10 +129,8 @@ async function epRequest<T = any>(
       headers: {
         "X-API-Key": apiKey,
         "Content-Type": "application/json",
-        Accept: "application/json",
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
     });
     console.log("The response from the request to see it", JSON.stringify(resp));
     const text = await resp.text();
@@ -658,7 +656,7 @@ async function getMpesaProvider(orderType: OrderType): Promise<Provider> {
     // empty mobile_money/bank providers (only a SWIFT rail) for Kenya.
     `/partner/catalog?country=KE&currency=KES&order_type=${orderType}`,
   );
-  // console.log("The response from the request to the catalog", JSON.stringify(res?.data));
+  console.log("The response from the request to the catalog", JSON.stringify(res?.data));
   {
     const dirNode = res?.data?.african_markets?.[orderType.toLowerCase()] ?? res?.data?.[orderType.toLowerCase()];
     const keNode = dirNode?.countries?.KE ?? dirNode?.countries?.ke;

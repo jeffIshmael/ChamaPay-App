@@ -261,7 +261,6 @@ export function wrapEmail(
           <tr>
             <td style="border-top:1px solid ${BORDER}; padding-top:24px; font-family:${FONT}; font-size:12px; line-height:1.7; color:${MUTED};">
               You're receiving this because you have a Chamapay account.<br />
-              Questions? Just reply to this email.<br />
               &copy; ${new Date().getFullYear()} Chamapay
             </td>
           </tr>
