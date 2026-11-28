@@ -15,7 +15,7 @@ import {
     getSignedReadUrl,
     putPrivateObject,
 } from "../Lib/r2Storage";
-import  sendKycSubmittedEmail  from "../Lib/EmailService";
+import  emailService  from "../Lib/EmailService";
 
 const prisma = new PrismaClient();
 
@@ -421,7 +421,7 @@ export async function submitManualKyc(req: Request, res: Response) {
         ]);
 
         // email the user that the kyc details have been received and under review.
-        await sendKycSubmittedEmail(user.email, user.userName);
+        await emailService.sendKycSubmittedEmail(user.email, user.userName);
 
         return res.status(200).json({
             success: true,
