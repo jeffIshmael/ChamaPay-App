@@ -15,7 +15,7 @@ import {
     getSignedReadUrl,
     putPrivateObject,
 } from "../Lib/r2Storage";
-import { sendKycSubmittedEmail } from "../Lib/EmailService";
+import  sendKycSubmittedEmail  from "../Lib/EmailService";
 
 const prisma = new PrismaClient();
 
