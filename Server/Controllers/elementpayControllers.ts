@@ -14,7 +14,7 @@
 //
 // Routes to mount:
 //   POST /elementpay/quote     (auth)  getElementPayQuote            real, binding quote (on or off-ramp)
-//   POST /elementpay/onramp    (auth)  initiateElementPayOnramp
+//   POST /elementpay/onramp    (auth)  initiateElementPayOnramp      KYC must be approved (production); no monthly limit
 //   POST /elementpay/offramp   (auth)  initiateElementPayOfframp
 //   POST /elementpay/webhook   (no auth, signature-verified)  elementPayWebhook
 //   app.use(express.json({ verify: captureRawBody }))  // needed for HMAC verification
@@ -51,7 +51,7 @@ import { transferTx, transferWithFeeTx } from "../Blockchain/erc20Functions";
 import emailService from "../Lib/EmailService";
 import { getCached, setCache } from "../Lib/cache";
 import { treasuryTransferToUser } from "../Lib/pimlicoAgent";
-import { checkOnrampKesAllowed, KYC_REQUIRED_CODE } from "../Lib/kycService";
+import { KYC_REQUIRED_CODE } from "../Lib/kycService";
 // kycDocumentNumber is AES-encrypted at rest. CONFIRM this export name in Lib/kycPii.ts.
 import { decryptKycDocumentNumber } from "../Lib/kycPii";
 
@@ -89,6 +89,7 @@ const WEBHOOK_TOLERANCE_SECONDS = 300; // Element Pay: reject signatures older t
 const QUOTE_TO_ACCEPT_DELAY_MS = 2000; // docs: wait ~2s between quote and accept
 const QUOTE_FALLBACK_TTL_MS = 30_000; // if a quote has no parsable expires_at
 const QUOTE_REUSE_MARGIN_MS = 5_000; // don't reuse a quote that is about to expire
+const EP_TIMEOUT_MS = 15_000; // a hung Element Pay call must not hang the user's request
 
 class ElementPayError extends Error {
   status: number;
@@ -122,7 +123,7 @@ async function epRequest<T = any>(
 ): Promise<T> {
   const { baseUrl, apiKey } = epConfig();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20_000);
+  const timer = setTimeout(() => controller.abort(), EP_TIMEOUT_MS);
   try {
     const resp = await fetch(`${baseUrl}${path}`, {
       method,
@@ -131,8 +132,8 @@ async function epRequest<T = any>(
         "Content-Type": "application/json",
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal, // without this the timeout above never fires
     });
-    console.log("The response from the request to see it", JSON.stringify(resp));
     const text = await resp.text();
     let json: any = null;
     try {
@@ -198,6 +199,35 @@ function sendEpError(res: Response, err: unknown, fallback: string) {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Per-stage timing, so the slow step is visible in the logs:
+//   [elementpay:onramp:u12] quote created +412ms (total 1530ms)
+function stageTimer(tag: string) {
+  const start = Date.now();
+  let last = start;
+  return (label: string) => {
+    const now = Date.now();
+    console.log(
+      `[elementpay:${tag}] ${label} +${now - last}ms (total ${now - start}ms)`,
+    );
+    last = now;
+  };
+}
+
+// One initiate per user and direction at a time, so a double tap or an impatient retry cannot create
+// a second order (and a second STK push / debit). In-memory: enough for a single instance; with several
+// instances move this to the shared cache. A stale entry (crashed request) expires on its own.
+const INFLIGHT_STALE_MS = 90_000;
+const inflightInitiates = new Map<string, number>();
+function acquireInflight(key: string): boolean {
+  const started = inflightInitiates.get(key);
+  if (started && Date.now() - started < INFLIGHT_STALE_MS) return false;
+  inflightInitiates.set(key, Date.now());
+  return true;
+}
+function releaseInflight(key: string) {
+  inflightInitiates.delete(key);
+}
 
 // ---------------------------------------------------------------------------
 // Exact decimal math (BigInt). No floats anywhere on the money path.
@@ -411,9 +441,10 @@ async function referenceOfframpRate(
   provider: Provider,
   treasury: string,
 ): Promise<RefRate> {
-  // The quote contains the user's KYC/customer data, so never share a cached
-  // reference quote between users. The rate can be similar, but the quote itself is user-specific.
-  const cacheKey = `${OFFRAMP_REF_KEY}:${userId}:${payPhone}:${provider.id}`;
+  // Only the RATES are cached here (RefRate holds no customer data), so one sample serves every user and
+  // most withdrawals skip this extra Element Pay round trip. The binding quote that is actually
+  // accepted is still created per user (with their KYC data) and priceOfframp re-checks its payout.
+  const cacheKey = `${OFFRAMP_REF_KEY}:${provider.id}`;
   const cached = getCached<RefRate>(cacheKey);
   if (cached) return cached;
 
@@ -645,18 +676,48 @@ function findKenyaProviders(data: any, orderType: OrderType): any[] {
   return found;
 }
 
+const providerInflight = new Map<OrderType, Promise<Provider>>();
+
+// Cached for 10 minutes. Concurrent cold lookups share ONE catalog call instead of one each.
 async function getMpesaProvider(orderType: OrderType): Promise<Provider> {
-  const cacheKey = `elementpay:ke-mpesa-provider:${orderType}`;
-  const cached = getCached<Provider>(cacheKey);
+  const cached = getCached<Provider>(`elementpay:ke-mpesa-provider:${orderType}`);
   if (cached) return cached;
-  // console.log("The order type is", orderType);
+  let pending = providerInflight.get(orderType);
+  if (!pending) {
+    pending = loadMpesaProvider(orderType).finally(() =>
+      providerInflight.delete(orderType),
+    );
+    providerInflight.set(orderType, pending);
+  }
+  return pending;
+}
+
+// Refreshes the catalog cache before it expires, so no user ever pays for the cold catalog call.
+export async function warmElementPayCache(): Promise<void> {
+  for (const orderType of ["OnRamp", "OffRamp"] as OrderType[]) {
+    try {
+      await loadMpesaProvider(orderType);
+    } catch (err: any) {
+      console.warn(
+        `[elementpay] catalog warm-up (${orderType}) failed:`,
+        err?.message || err,
+      );
+    }
+  }
+}
+if (process.env.NODE_ENV !== "test") {
+  setTimeout(() => void warmElementPayCache(), 2_000).unref?.();
+  setInterval(() => void warmElementPayCache(), 8 * 60_000).unref?.();
+}
+
+async function loadMpesaProvider(orderType: OrderType): Promise<Provider> {
+  const cacheKey = `elementpay:ke-mpesa-provider:${orderType}`;
   const res = await epRequest(
     "GET",
     // currency=KES is REQUIRED: without it Element Pay defaults to USD and returns
     // empty mobile_money/bank providers (only a SWIFT rail) for Kenya.
     `/partner/catalog?country=KE&currency=KES&order_type=${orderType}`,
   );
-  console.log("The response from the request to the catalog", JSON.stringify(res?.data));
   {
     const dirNode = res?.data?.african_markets?.[orderType.toLowerCase()] ?? res?.data?.[orderType.toLowerCase()];
     const keNode = dirNode?.countries?.KE ?? dirNode?.countries?.ke;
@@ -820,7 +881,6 @@ async function loadCustomerProfile(userId: number): Promise<CustomerProfile> {
     }
   }
   const dob = toEpDob(u.kycDateOfBirth);
-  console.log("the right date of birth", dob);
   const idNumber = approved
     ? await readDocumentNumber(u.kycDocumentNumber)
     : "";
@@ -1095,6 +1155,12 @@ export async function getElementPayQuote(req: Request, res: Response) {
         .json({ success: false, error: 'type must be "onramp" or "offramp"' });
     }
 
+    // Start the (cached) provider lookup now so it overlaps with the user lookup
+    const providerPromise = getMpesaProvider(
+      type === "onramp" ? "OnRamp" : "OffRamp",
+    );
+    providerPromise.catch(() => {}); // handled where it is awaited; no unhandled rejection on early returns
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { smartAddress: true, email: true, phoneE164: true },
@@ -1121,7 +1187,7 @@ export async function getElementPayQuote(req: Request, res: Response) {
           error: "Amount must be a whole number of KES",
         });
       }
-      const provider = await getMpesaProvider("OnRamp");
+      const provider = await providerPromise;
       assertWithinLimits(provider, kes);
 
       const q = await createQuote(
@@ -1167,7 +1233,7 @@ export async function getElementPayQuote(req: Request, res: Response) {
     // off-ramp (KES in). Without `kesAmount` we return the live provider rate, so the page can show
     // "1 USDC = X KES" and the withdrawable balance. With `kesAmount` we return a BINDING quote: the
     // Element Pay fee, our ChamaPay fee, the final KES the user receives, and the exact USDC leaving the wallet.
-    const provider = await getMpesaProvider("OffRamp");
+    const provider = await providerPromise;
     const hasAmount = String(req.body?.kesAmount ?? "").trim() !== "";
 
     if (!hasAmount) {
@@ -1268,6 +1334,8 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
     quoteId: clientQuoteId,
   } = req.body;
   const userId = req.user?.userId;
+  const mark = stageTimer(`onramp:u${userId ?? "?"}`);
+  let lockKey: string | null = null;
 
   try {
     if (!userId) {
@@ -1276,14 +1344,38 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
         .json({ success: false, error: "Authentication required" });
     }
 
+    lockKey = `onramp:${userId}`;
+    if (!acquireInflight(lockKey)) {
+      lockKey = null; // not ours, so the finally block must not release it
+      return res.status(409).json({
+        success: false,
+        code: "IN_PROGRESS",
+        error: "A deposit is already being started. Please wait a moment.",
+      });
+    }
+
+    // The (cached) provider lookup runs while the user is loaded
+    const providerPromise = getMpesaProvider("OnRamp");
+    providerPromise.catch(() => {});
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { smartAddress: true, email: true },
+      select: { smartAddress: true, email: true, kycStatus: true },
     });
     if (!user || !user.smartAddress) {
       return res
         .status(400)
         .json({ success: false, error: "User wallet address not found" });
+    }
+
+    // KYC comes first: no deposit (and no quote) for an unverified user. This replaces the old
+    // monthly-limit check, which only existed to decide when KYC was needed.
+    if (IS_PRODUCTION && user.kycStatus !== "approved") {
+      return res.status(403).json({
+        success: false,
+        error: "Verify your identity to deposit or withdraw with M-Pesa.",
+        code: KYC_REQUIRED_CODE,
+      });
     }
 
     if (!amount || !phoneNo) {
@@ -1309,22 +1401,6 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
       });
     }
 
-    // Same KYC / monthly limit gate as Pretium
-    const limitCheck = await checkOnrampKesAllowed(userId, requestedKes);
-    if (!limitCheck.ok) {
-      const status = limitCheck.code === KYC_REQUIRED_CODE ? 403 : 400;
-      return res.status(status).json({
-        success: false,
-        error: limitCheck.message,
-        code: limitCheck.code,
-        mtdKes: limitCheck.mtdKes,
-        limitKes: limitCheck.limitKes,
-        remainingKes: limitCheck.remainingKes,
-        kycTier: limitCheck.kycTier,
-        requestedKes: limitCheck.requestedKes,
-      });
-    }
-
     // What we credit the user: exact integer math at CHAMAPAY_RATE, rounded UP to the 6 decimals USDC
     // supports, so the credit is never below requestedKes / rate (chama payments need the full amount).
     const rate = platformRate();
@@ -1337,8 +1413,9 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
     const usdcToCredit = formatUnits(usdcUnits, USDC_DECIMALS);
 
     const treasury = treasuryAddress();
-    const provider = await getMpesaProvider("OnRamp");
+    const provider = await providerPromise;
     assertWithinLimits(provider, requestedKes);
+    mark("validated");
     const payPhone = resolvePayPhone(phone);
 
     // 1) Quote (reuse the one the user was shown if it is still valid)
@@ -1372,13 +1449,14 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
           treasury,
         ),
       );
-      console.log("q", q);
       quoteId = q.quote_id;
       quotedAt = Date.now();
       elementpayRate = q.amounts.rate;
       amountElementpayGives = q.amounts.user_receives.amount;
       treasuryUnits = receivesUnits(q);
     }
+
+    mark(reuse ? "quote reused" : "quote created");
 
     if (amountElementpayGives !== undefined) {
       console.log(
@@ -1400,6 +1478,7 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
 
     // 2) Accept -> triggers the M-Pesa STK push
     const acceptRes = await acceptQuote(quoteId, quotedAt);
+    mark("accepted (STK push sent)");
 
     // native rail: order_id is null until the on-chain order is created; fall back to
     // identifiers that the webhook also carries (invoice_id / creation_transaction_hash)
@@ -1458,6 +1537,7 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
       );
       throw dbErr;
     }
+    mark("saved");
     console.log(
       `[elementpay] on-ramp ${orderId}: KES ${requestedKes} @ ${rate} -> ${usdcToCredit} USDC`,
     );
@@ -1474,6 +1554,8 @@ export async function initiateElementPayOnramp(req: Request, res: Response) {
     });
   } catch (error) {
     return sendEpError(res, error, "Failed to initiate Element Pay on-ramp");
+  } finally {
+    if (lockKey) releaseInflight(lockKey);
   }
 }
 
@@ -1531,6 +1613,8 @@ async function fundOfframpOrder(
 export async function initiateElementPayOfframp(req: Request, res: Response) {
   const { kesAmount, phoneNo, quoteId: clientQuoteId, expectedUsdc } = req.body;
   const userId = req.user?.userId;
+  const mark = stageTimer(`offramp:u${userId ?? "?"}`);
+  let lockKey: string | null = null;
 
   try {
     if (!userId) {
@@ -1539,14 +1623,42 @@ export async function initiateElementPayOfframp(req: Request, res: Response) {
         .json({ success: false, error: "Authentication required" });
     }
 
+    lockKey = `offramp:${userId}`;
+    if (!acquireInflight(lockKey)) {
+      lockKey = null; // not ours, so the finally block must not release it
+      return res.status(409).json({
+        success: false,
+        code: "IN_PROGRESS",
+        error: "A withdrawal is already being started. Please wait a moment.",
+      });
+    }
+
+    // The (cached) provider lookup runs while the user is loaded
+    const providerPromise = getMpesaProvider("OffRamp");
+    providerPromise.catch(() => {});
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { smartAddress: true, cdpWalletId: true, email: true },
+      select: {
+        smartAddress: true,
+        cdpWalletId: true,
+        email: true,
+        kycStatus: true,
+      },
     });
     if (!user || !user.smartAddress || !user.cdpWalletId) {
       return res
         .status(400)
         .json({ success: false, error: "User wallet not found" });
+    }
+
+    // KYC comes first, before any quote or debit
+    if (IS_PRODUCTION && user.kycStatus !== "approved") {
+      return res.status(403).json({
+        success: false,
+        error: "Verify your identity to deposit or withdraw with M-Pesa.",
+        code: KYC_REQUIRED_CODE,
+      });
     }
 
     if (!kesAmount || !phoneNo) {
@@ -1580,9 +1692,10 @@ export async function initiateElementPayOfframp(req: Request, res: Response) {
     }
 
     const treasury = treasuryAddress();
-    const provider = await getMpesaProvider("OffRamp");
+    const provider = await providerPromise;
     assertWithinLimits(provider, Math.ceil(Number(kesCents) / 100));
     const payPhone = resolvePayPhone(phone);
+    mark("validated");
 
     // 1) Price it: reuse the quote the user confirmed if it is still valid, otherwise re-price
     let quoteId: string;
@@ -1624,6 +1737,7 @@ export async function initiateElementPayOfframp(req: Request, res: Response) {
       }
     }
 
+    mark(reuse?.plan ? "quote reused" : "re-priced");
     const gross = BigInt(plan.grossUnits);
     const net = BigInt(plan.netUnits);
     const fee = BigInt(plan.feeUnits);
@@ -1635,7 +1749,7 @@ export async function initiateElementPayOfframp(req: Request, res: Response) {
 
     // 2) Accept -> creates the order and (live) returns the per-order crypto deposit address
     const acceptRes = await acceptQuote(quoteId, quotedAt);
-    console.log("the accepted quote", acceptRes);
+    mark("accepted");
     const orderId: string | undefined = acceptRes?.data?.order?.order_id;
     if (!orderId) {
       console.error(
@@ -1720,6 +1834,8 @@ export async function initiateElementPayOfframp(req: Request, res: Response) {
       throw dbErr;
     }
 
+    mark("saved");
+
     // 4) Move the money (production). Sandbox auto-settles from the "Successful" name trigger.
     if (OFFRAMP_ONCHAIN) {
       await fundOfframpOrder(
@@ -1729,6 +1845,7 @@ export async function initiateElementPayOfframp(req: Request, res: Response) {
         net,
         fee,
       );
+      mark("on-chain debit");
     } else {
       console.log(
         `[elementpay] sandbox off-ramp ${orderId}: on-chain legs skipped`,
@@ -1754,6 +1871,8 @@ export async function initiateElementPayOfframp(req: Request, res: Response) {
     });
   } catch (error) {
     return sendEpError(res, error, "Failed to initiate Element Pay off-ramp");
+  } finally {
+    if (lockKey) releaseInflight(lockKey);
   }
 }
 
