@@ -14,6 +14,7 @@ import webhookRoutes from "./Routes/webhookRoutes";
 import moonwellRoutes from "./Routes/moonwellRoutes";
 import kycRoutes from "./Routes/kycRoutes";
 import goalRoutes from "./Routes/goalRoutes";
+import adminRoutes from "./Routes/adminRoutes";
 
 
 import axios from "axios";
@@ -65,6 +66,7 @@ app.use("/moonwell", moonwellRoutes); // Moonwell real-time data and transaction
 app.use("/kyc", kycRoutes); // Tier-2 Didit KYC
 app.use("/goal", goalRoutes); // Save for Goal
 app.use("/elementpay", elementpayRoutes); // Element pay routes
+app.use("/admin", adminRoutes); // Admin dashboard API routes
 
 // FX test harness (M-Pesa sandbox + Base Sepolia escrow). Only load when enabled
 // so missing M-Pesa env vars do not crash production boots.
