@@ -505,17 +505,17 @@ class EmailService {
       ${v2.paragraph("We're glad to have you here. Chamapay brings traditional rotational savings (ROSCAs) into the digital age and makes saving together simple.")}
       ${v2.paragraph("Here are two good ways to get started:")}
       ${v2.optionList([
-        {
-          title: "Create a Chama",
-          description:
-            "Start a merry-go-round with friends or colleagues and save together.",
-        },
-        {
-          title: "Set a savings goal",
-          description:
-            "Save towards something on your own or as a group, and track your progress.",
-        },
-      ])}
+      {
+        title: "Create a Chama",
+        description:
+          "Start a merry-go-round with friends or colleagues and save together.",
+      },
+      {
+        title: "Set a savings goal",
+        description:
+          "Save towards something on your own or as a group, and track your progress.",
+      },
+    ])}
       ${button("Explore Chamapay", appUrl)}
       ${v2.paragraph("If you have any questions as you get started, just reply to this email. We're happy to help.")}
     `;
@@ -562,13 +562,13 @@ class EmailService {
       ${v2.heading("Your identity has been verified!")}
       ${v2.paragraph(`Good news, ${esc(name || "there")}! Your identity verification was successful.`)}
       ${statusCard(
-        [
-          { label: "Status", value: "Verified", highlight: true },
-          { label: "Now available", value: "Deposits and withdrawals" },
-        ],
-        "Identity verified",
-        "success",
-      )}
+      [
+        { label: "Status", value: "Verified", highlight: true },
+        { label: "Now available", value: "Deposits and withdrawals" },
+      ],
+      "Identity verified",
+      "success",
+    )}
       ${v2.paragraph("Head to your account to continue exploring the features available to you.")}
       ${button("Open Chamapay", appUrl)}
     `;
@@ -594,13 +594,13 @@ class EmailService {
       ${v2.heading("We couldn't verify your identity")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, we were unable to complete your identity verification.`)}
       ${statusCard(
-        [
-          { label: "Status", value: "Action needed" },
-          { label: "Reason", value: reason },
-        ],
-        "Verification not completed",
-        "warning",
-      )}
+      [
+        { label: "Status", value: "Action needed" },
+        { label: "Reason", value: reason },
+      ],
+      "Verification not completed",
+      "warning",
+    )}
       ${v2.paragraph("Please review your details and follow the instructions to correct them. If you believe this decision was made in error, just reply to this email and our team will help.")}
       ${button("Review your details", resubmissionUrl)}
     `;
@@ -637,12 +637,12 @@ class EmailService {
       },
       ...(inviteUrl
         ? [
-            {
-              title: "Share your invite link",
-              description:
-                "Send the link below to anyone you want to save with. They'll send a request to join, and you approve it.",
-            },
-          ]
+          {
+            title: "Share your invite link",
+            description:
+              "Send the link below to anyone you want to save with. They'll send a request to join, and you approve it.",
+          },
+        ]
         : []),
     ];
 
@@ -650,30 +650,29 @@ class EmailService {
       ${v2.heading("Your Chama is ready!")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, you've successfully created ${strong(chamaName)}. Now let's get your members on board.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          { label: "Contribution", value: contributionAmount, highlight: true },
-          { label: "Frequency", value: contributionFrequency },
-        ],
-        "Chama created",
-        "success",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        { label: "Contribution", value: contributionAmount, highlight: true },
+        { label: "Frequency", value: contributionFrequency },
+      ],
+      "Chama created",
+      "success",
+    )}
       ${v2.subheading("How to add members")}
       ${v2.optionList(addMemberOptions)}
-      ${
-        inviteUrl
-          ? v2.shareSection(
-              {
-                title: "Your invite link",
-                intro:
-                  "Anyone who opens this link can request to join your Chama. You approve each request before they become a member.",
-                url: inviteUrl,
-                whatsappLabel: "Share on WhatsApp",
-                whatsappMessage: `Join my Chama "${chamaName}" on Chamapay. Open this link and send a request to join: ${inviteUrl}`,
-              },
-              escapeEmailHtml,
-            )
-          : ""
+      ${inviteUrl
+        ? v2.shareSection(
+          {
+            title: "Your invite link",
+            intro:
+              "Anyone who opens this link can request to join your Chama. You approve each request before they become a member.",
+            url: inviteUrl,
+            whatsappLabel: "Share on WhatsApp",
+            whatsappMessage: `Join my Chama "${chamaName}" on Chamapay. Open this link and send a request to join: ${inviteUrl}`,
+          },
+          escapeEmailHtml,
+        )
+        : ""
       }
       ${v2.paragraph("Your Chama is private, so only the people you approve can be part of it.")}
       ${button("View your Chama", appUrl)}
@@ -700,14 +699,14 @@ class EmailService {
       ${v2.heading("New member joined")}
       ${v2.paragraph(`${strong(newMemberName)} has just been added to ${strong(chamaName)}.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          { label: "New member", value: newMemberName },
-          { label: "Total members", value: String(totalMembers), highlight: true },
-        ],
-        "Member added",
-        "success",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        { label: "New member", value: newMemberName },
+        { label: "Total members", value: String(totalMembers), highlight: true },
+      ],
+      "Member added",
+      "success",
+    )}
       ${button("View your Chama", appUrl)}
     `;
 
@@ -740,19 +739,19 @@ class EmailService {
       ${v2.heading("You've been added to a Chama")}
       ${v2.paragraph(`Congratulations! ${strong(adminName)} has added you to ${strong(chamaName)}.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          { label: "Added by", value: adminName },
-          {
-            label: "Contribution",
-            value: `${amountDisplay} every ${cycleDays} ${plural(cycleDays, "day")}`,
-            highlight: true,
-          },
-          { label: "Next payout date", value: formatEmailDate(nextPayoutDate) },
-        ],
-        "You're in",
-        "success",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        { label: "Added by", value: adminName },
+        {
+          label: "Contribution",
+          value: `${amountDisplay} every ${cycleDays} ${plural(cycleDays, "day")}`,
+          highlight: true,
+        },
+        { label: "Next payout date", value: formatEmailDate(nextPayoutDate) },
+      ],
+      "You're in",
+      "success",
+    )}
       ${v2.paragraph("Open the Chamapay app to view your Chama details and start contributing.")}
       ${button("View your Chama", appUrl)}
     `;
@@ -777,13 +776,13 @@ class EmailService {
       ${v2.heading("You've been removed from a Chama")}
       ${v2.paragraph(`You have been removed from ${strong(chamaName)} by the admin, ${strong(adminName)}.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          { label: "Removed by", value: adminName },
-        ],
-        "Removed from Chama",
-        "info",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        { label: "Removed by", value: adminName },
+      ],
+      "Removed from Chama",
+      "info",
+    )}
       ${v2.paragraph("Any funds you had in this Chama have been refunded to your wallet. You can check your balance anytime in the Chamapay app.")}
       ${v2.paragraph(`If you think this was a mistake, please reach out to ${esc(adminName)} directly. You're always welcome to join or create another Chama on Chamapay.`)}
       ${button("Open Chamapay", appUrl)}
@@ -840,14 +839,14 @@ class EmailService {
       ${v2.heading("Payout received")}
       ${v2.paragraph(`You've received a payout of ${strong(amountDisplay)} for round ${esc(round)} of ${strong(chamaName)}.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          { label: "Round", value: String(round) },
-          { label: "Amount", value: amountDisplay, highlight: true },
-        ],
-        "Payout received",
-        "success",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        { label: "Round", value: String(round) },
+        { label: "Amount", value: amountDisplay, highlight: true },
+      ],
+      "Payout received",
+      "success",
+    )}
       ${v2.paragraph("Open the Chamapay app to see your updated wallet balance.")}
       ${button("Open Chamapay", appUrl)}
     `;
@@ -878,16 +877,16 @@ class EmailService {
       ${v2.heading("Payout completed")}
       ${v2.paragraph(`Cycle ${esc(cycle)}, round ${esc(round)} of ${strong(chamaName)} is complete.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          { label: "Cycle", value: String(cycle) },
-          { label: "Round", value: String(round) },
-          { label: "Recipient", value: recipientName },
-          { label: "Amount", value: amountDisplay, highlight: true },
-        ],
-        "Payout completed",
-        "success",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        { label: "Cycle", value: String(cycle) },
+        { label: "Round", value: String(round) },
+        { label: "Recipient", value: recipientName },
+        { label: "Amount", value: amountDisplay, highlight: true },
+      ],
+      "Payout completed",
+      "success",
+    )}
       ${v2.paragraph("Open the Chamapay app to view the outcome and your updated balance.")}
       ${button("Open Chamapay", appUrl)}
     `;
@@ -913,15 +912,15 @@ class EmailService {
       ${v2.heading("Payout skipped, funds refunded")}
       ${v2.paragraph(`Cycle ${esc(cycle)}, round ${esc(round)} of ${strong(chamaName)} didn't go through because some members didn't contribute.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          { label: "Cycle", value: String(cycle) },
-          { label: "Round", value: String(round) },
-          { label: "Status", value: "Contribution refunded" },
-        ],
-        "Payout skipped",
-        "warning",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        { label: "Cycle", value: String(cycle) },
+        { label: "Round", value: String(round) },
+        { label: "Status", value: "Contribution refunded" },
+      ],
+      "Payout skipped",
+      "warning",
+    )}
       ${v2.paragraph("Your contribution has been refunded to your wallet. Open the Chamapay app to confirm your balance. The next payout date has been updated, so please contribute on time for the next round.")}
       ${button("Open Chamapay", appUrl)}
     `;
@@ -951,15 +950,15 @@ class EmailService {
       ${v2.heading(`Payout ${when}`)}
       ${v2.paragraph(`The next payout for ${strong(chamaName)} is ${strong(when)}.`)}
       ${statusCard(
-        [
-          { label: "Chama", value: chamaName },
-          ...(payoutDateLabel
-            ? [{ label: "Payout date", value: payoutDateLabel, highlight: true }]
-            : []),
-        ],
-        "Upcoming payout",
-        "info",
-      )}
+      [
+        { label: "Chama", value: chamaName },
+        ...(payoutDateLabel
+          ? [{ label: "Payout date", value: payoutDateLabel, highlight: true }]
+          : []),
+      ],
+      "Upcoming payout",
+      "info",
+    )}
       ${v2.paragraph(`Please make sure your contribution is in ${strong("before")} this date and time. Late or missing contributions can cause the payout to be skipped and funds refunded.`)}
       ${button("Contribute now", appUrl)}
     `;
@@ -990,14 +989,14 @@ class EmailService {
       ${v2.heading("A payment was made on your behalf")}
       ${v2.paragraph(`${strong(payerName)} has paid ${strong(amountDisplay)} for your contribution to ${strong(chamaName)}.`)}
       ${statusCard(
-        [
-          { label: "Paid by", value: payerName },
-          { label: "Chama", value: chamaName },
-          { label: "Amount", value: amountDisplay, highlight: true },
-        ],
-        "Contribution paid",
-        "success",
-      )}
+      [
+        { label: "Paid by", value: payerName },
+        { label: "Chama", value: chamaName },
+        { label: "Amount", value: amountDisplay, highlight: true },
+      ],
+      "Contribution paid",
+      "success",
+    )}
       ${button("View your Chama", appUrl)}
     `;
 
@@ -1030,15 +1029,15 @@ class EmailService {
       ${v2.heading("M-Pesa deposit confirmed")}
       ${v2.paragraph(`You have successfully deposited ${strong(amountDisplay)} via M-Pesa.`)}
       ${statusCard(
-        [
-          { label: "Amount", value: amountDisplay, highlight: true },
-          { label: "Receipt number", value: receiptNumber },
-          { label: "Phone number", value: maskPhone(phoneNumber) },
-          { label: "Time", value: time },
-        ],
-        "Deposit confirmed",
-        "success",
-      )}
+      [
+        { label: "Amount", value: amountDisplay, highlight: true },
+        { label: "Receipt number", value: receiptNumber },
+        { label: "Phone number", value: maskPhone(phoneNumber) },
+        { label: "Time", value: time },
+      ],
+      "Deposit confirmed",
+      "success",
+    )}
       ${button("Open Chamapay", appUrl)}
     `;
 
@@ -1081,13 +1080,13 @@ class EmailService {
       },
       ...(kes !== null
         ? [
-            { label: "Processing fee", value: `- ${fmt(fee)} KES` },
-            {
-              label: "Amount received",
-              value: `${fmt(kes - fee)} KES`,
-              highlight: true,
-            },
-          ]
+          { label: "Processing fee", value: `- ${fmt(fee)} KES` },
+          {
+            label: "Amount received",
+            value: `${fmt(kes - fee)} KES`,
+            highlight: true,
+          },
+        ]
         : []),
       { label: "Phone number", value: maskPhone(phoneNumber) },
       { label: "Receipt number", value: receiptNumber },
@@ -1125,14 +1124,14 @@ class EmailService {
       ${v2.heading("You received cash")}
       ${v2.paragraph(`You have received ${strong(amountDisplay)} from ${strong(senderDisplayName)}.`)}
       ${statusCard(
-        [
-          { label: "Amount", value: amountDisplay, highlight: true },
-          { label: "Sender", value: senderDisplayName },
-          { label: "Time", value: time },
-        ],
-        "Funds received",
-        "success",
-      )}
+      [
+        { label: "Amount", value: amountDisplay, highlight: true },
+        { label: "Sender", value: senderDisplayName },
+        { label: "Time", value: time },
+      ],
+      "Funds received",
+      "success",
+    )}
       ${button("Open Chamapay", appUrl)}
     `;
 
@@ -1161,18 +1160,17 @@ class EmailService {
       ${v2.heading("Your M-Pesa deposit didn't go through")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, your attempted deposit of ${strong(`${amountKES} KES`)} was not completed.`)}
       ${statusCard(
-        [
-          { label: "Amount attempted", value: `${amountKES} KES` },
-          { label: "Date and time", value: timeLabel },
-          ...(reason ? [{ label: "Reason", value: reason }] : []),
-        ],
-        "Deposit not completed",
-        "error",
-      )}
-      ${
-        reason
-          ? ""
-          : v2.paragraph("This can happen if the payment prompt was cancelled, timed out, or wasn't approved.")
+      [
+        { label: "Amount attempted", value: `${amountKES} KES` },
+        { label: "Date and time", value: timeLabel },
+        ...(reason ? [{ label: "Reason", value: reason }] : []),
+      ],
+      "Deposit not completed",
+      "error",
+    )}
+      ${reason
+        ? ""
+        : v2.paragraph("This can happen if the payment prompt was cancelled, timed out, or wasn't approved.")
       }
       ${v2.paragraph("If you still want to make the deposit, you can try again from your Chamapay wallet.")}
       ${button("Try again", retryUrl)}
@@ -1204,14 +1202,14 @@ class EmailService {
       ${v2.heading("Your M-Pesa withdrawal wasn't completed")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, your withdrawal request for ${strong(`${amountKES} KES`)} was not completed.`)}
       ${statusCard(
-        [
-          { label: "Amount requested", value: `${amountKES} KES` },
-          { label: "Date and time", value: timeLabel },
-          ...(reason ? [{ label: "Reason", value: reason }] : []),
-        ],
-        "Withdrawal not completed",
-        "error",
-      )}
+      [
+        { label: "Amount requested", value: `${amountKES} KES` },
+        { label: "Date and time", value: timeLabel },
+        ...(reason ? [{ label: "Reason", value: reason }] : []),
+      ],
+      "Withdrawal not completed",
+      "error",
+    )}
       ${v2.paragraph("If your wallet balance hasn't been updated, or you're unsure about the transaction status, please reply to this email before retrying.")}
       ${button("Open Chamapay", appUrl)}
     `;
@@ -1254,20 +1252,19 @@ class EmailService {
       ${v2.heading("Your savings goal is set!")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, you've created a new goal: ${strong(goalName)}. Every contribution brings you closer to what you're working towards.`)}
       ${statusCard(rows, "Goal created", "success")}
-      ${
-        shareUrl
-          ? v2.shareSection(
-              {
-                title: "Invite others to contribute",
-                intro:
-                  "Want friends or family to chip in, or just follow your progress? Share your goal link with them.",
-                url: shareUrl,
-                whatsappLabel: "Share on WhatsApp",
-                whatsappMessage: `Help me reach my goal "${goalName}" on Chamapay: ${shareUrl}`,
-              },
-              escapeEmailHtml,
-            )
-          : ""
+      ${shareUrl
+        ? v2.shareSection(
+          {
+            title: "Invite others to contribute",
+            intro:
+              "Want friends or family to chip in, or just follow your progress? Share your goal link with them.",
+            url: shareUrl,
+            whatsappLabel: "Share on WhatsApp",
+            whatsappMessage: `Help me reach my goal "${goalName}" on Chamapay: ${shareUrl}`,
+          },
+          escapeEmailHtml,
+        )
+        : ""
       }
       ${button("View your goal", appUrl)}
     `;
@@ -1305,14 +1302,14 @@ class EmailService {
       ${v2.heading("Your goal contribution is in!")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, your contribution of ${strong(contributionAmount)} to ${strong(goalName)} was successful. Keep it up!`)}
       ${progressCard({
-        percentage,
-        saved: formatAmount(totalSaved),
-        target: formatAmount(targetAmount),
-        footer:
-          remaining > 0
-            ? `${formatAmount(remaining)} left to reach your goal.`
-            : "You've reached your target!",
-      })}
+      percentage,
+      saved: formatAmount(totalSaved),
+      target: formatAmount(targetAmount),
+      footer:
+        remaining > 0
+          ? `${formatAmount(remaining)} left to reach your goal.`
+          : "You've reached your target!",
+    })}
       ${button("View your goal", appUrl)}
     `;
 
@@ -1359,16 +1356,16 @@ class EmailService {
       ${v2.heading(content.title)}
       ${v2.paragraph(`Congratulations, ${esc(name || "there")}! You've reached a new milestone for ${strong(goalName)}.`)}
       ${progressCard({
-        percentage: milestone,
-        label: "Goal completed",
-        footer: `Saved ${totalSaved} of ${targetAmount}`,
-      })}
+      percentage: milestone,
+      label: "Goal completed",
+      footer: `Saved ${totalSaved} of ${targetAmount}`,
+    })}
       ${v2.paragraph(esc(content.message))}
       ${v2.paragraph(
-        milestone === 100
-          ? "Thank you for making saving a priority. You can create another goal whenever you're ready."
-          : "Every step counts. Keep building your saving habit!",
-      )}
+      milestone === 100
+        ? "Thank you for making saving a priority. You can create another goal whenever you're ready."
+        : "Every step counts. Keep building your saving habit!",
+    )}
       ${button("View your goal", appUrl)}
     `;
 
@@ -1398,17 +1395,17 @@ class EmailService {
       ${v2.heading("Goal withdrawal completed")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, your withdrawal of ${strong(amountWithdrawn)} from ${strong(goalName)} has been recorded.`)}
       ${statusCard(
-        [
-          { label: "Goal", value: goalName },
-          { label: "Amount withdrawn", value: amountWithdrawn, highlight: true },
-          { label: "Date and time", value: timeLabel },
-          ...(remainingSaved
-            ? [{ label: "Remaining in goal", value: remainingSaved }]
-            : []),
-        ],
-        "Withdrawal recorded",
-        "success",
-      )}
+      [
+        { label: "Goal", value: goalName },
+        { label: "Amount withdrawn", value: amountWithdrawn, highlight: true },
+        { label: "Date and time", value: timeLabel },
+        ...(remainingSaved
+          ? [{ label: "Remaining in goal", value: remainingSaved }]
+          : []),
+      ],
+      "Withdrawal recorded",
+      "success",
+    )}
       ${v2.paragraph("If you didn't make this withdrawal, please reply to this email right away so we can help secure your account.")}
       ${button("View your goal", appUrl)}
     `;
@@ -1466,12 +1463,12 @@ class EmailService {
       ${v2.heading("A little progress goes a long way")}
       ${v2.paragraph(`Hi ${esc(name || "there")}, your ${strong(goalName)} goal is still there whenever you're ready to continue.`)}
       ${statusCard(
-        [
-          { label: "Saved so far", value: savedAmount, highlight: true },
-          { label: "Your target", value: targetAmount },
-        ],
-        undefined,
-      )}
+      [
+        { label: "Saved so far", value: savedAmount, highlight: true },
+        { label: "Your target", value: targetAmount },
+      ],
+      undefined,
+    )}
       ${v2.paragraph(`It's been ${esc(daysInactive)} ${plural(daysInactive, "day")} since your last activity on this goal. You don't have to do it all at once. Pick up where you left off, at a pace that works for you.`)}
       ${button("Continue saving", appUrl)}
     `;
@@ -1598,10 +1595,10 @@ class EmailService {
       ${v2.paragraph("I'm Jeff, the founder of Chamapay. I noticed you've been exploring the platform, and I wanted to reach out personally to hear how it's been going.")}
       ${v2.paragraph("Whether you've created a Chama, joined a group, invited others, or just looked around, your honest take helps us a lot. I'm especially curious about:")}
       ${bulletList([
-        "What you like most so far",
-        "Anything that felt confusing",
-        "One thing we could do better",
-      ])}
+      "What you like most so far",
+      "Anything that felt confusing",
+      "One thing we could do better",
+    ])}
       ${v2.paragraph("A short reply to this email works, or if you'd rather chat, message me directly on WhatsApp.")}
       ${whatsappChatButton("Chat with me on WhatsApp", whatsappUrl)}
       ${v2.paragraph("Thanks for giving Chamapay a try. I read every reply.")}
@@ -1617,6 +1614,48 @@ class EmailService {
       subject: "A quick check-in from the founder of Chamapay",
       body,
       preheader: "I'd love to hear how Chamapay has been working for you.",
+    });
+  }
+
+  async sendLeadFollowUpEmail(
+    email: string,
+    recipientName: string,
+    whatsappNumber: string = "254757149628",
+  ): Promise<EmailResult> {
+    const cleanNumber = whatsappNumber.replace(/\D/g, "");
+
+    const whatsappUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
+      "Hi Jeff, I received your email about ChamaPay. I filled out your chama management form and would like to learn more.",
+    )}`;
+
+    const body = `
+    ${v2.heading("Thanks for sharing your experience")}
+
+    ${v2.paragraph(`Hi ${esc(recipientName || "there")},`)}
+
+    ${v2.paragraph("I'm Jeff, the founder of Chamapay. Thank you for taking the time to fill out our form and share how your chama currently operates.")}
+
+    ${v2.paragraph("I noticed you mentioned that your group uses physical books to keep records of contributions and that the secretary helps track group balances.")}
+
+    ${v2.paragraph("We're building Chamapay to make managing chamas easier by bringing contribution tracking, payout schedules and group records into one place, where members can easily keep up with what's happening.")}
+
+    ${v2.paragraph("I'd love to have a brief conversation with you, learn a little more about your group's experience and introduce you to what we're building. You don't need to share any private member or financial details.")}
+
+    ${whatsappChatButton("Chat with Jeff on WhatsApp", whatsappUrl)}
+
+    ${v2.paragraph("Thanks again for your interest. I look forward to connecting with you.")}
+
+    ${signature("Jeff", "Founder, Chamapay")}
+  `;
+
+    return sendEmail({
+      label: "lead follow-up email",
+      from: "Jeff from Chamapay <team@chamapay.xyz>",
+      replyTo: "team@chamapay.xyz",
+      to: email,
+      subject: "Thanks for sharing your chama experience",
+      body,
+      preheader: "I'd love to learn more about your chama and share what we're building.",
     });
   }
 }
